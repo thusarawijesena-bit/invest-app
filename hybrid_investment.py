@@ -13,7 +13,7 @@ st.markdown("""
         background-color: #f0f2f6; 
         padding: 15px; 
         border-radius: 10px; 
-        border-left: 5px solid #00d4ff; 
+        border-left: 5px solid #ff4b4b; 
     }
     @media (prefers-color-scheme: dark) {
         .stMetric { background-color: #262730; }
@@ -22,7 +22,7 @@ st.markdown("""
     """, unsafe_allow_html=True)
 
 st.title("🏛️ Strategic Investment Dashboard (SL 2026)")
-st.subheader(f"Developed By: Thusara Wijesena")
+st.subheader("Devoloped By: Thusara Wijesena")
 
 # --- Sidebar Inputs ---
 with st.sidebar:
@@ -42,6 +42,23 @@ with st.sidebar:
     monthly_rent = st.number_input("මාසික කුලිය (LKR)", value=90000)
     rent_inflation = st.slider("කුලී වැඩිවීම (%)", 1.0, 10.0, 5.0) / 100
     hybrid_prop_value = st.number_input("Hybrid - ඉඩමේ මිල (LKR)", value=30000000)
+
+# --- Yield Calculations ---
+# Gross Yield: (Monthly Rent * 12 / Total Value) * 100
+gross_yield = (monthly_rent * 12 / initial_cash) * 100
+# Net Yield: Gross Yield - Annual Property Costs %
+net_yield = gross_yield - (property_costs * 100)
+
+# --- Top Row Metrics ---
+y1, y2, y3 = st.columns(3)
+with y1:
+    st.metric("Gross Rent Yield", f"{gross_yield:.2f}%")
+with y2:
+    st.metric("Net Rent Yield (After Costs)", f"{net_yield:.2f}%")
+with y3:
+    st.info(f"💡 SL Average නිවාස සඳහා Yield එක සාමාන්‍යයෙන් 2-5% අතර වේ.")
+
+st.divider()
 
 # --- Calculation Logic ---
 data = []
@@ -77,11 +94,11 @@ for y in range(1, years + 1):
 df = pd.DataFrame(data)
 last_row = df.iloc[-1]
 
-# --- Summary Metrics ---
+# --- Worth Metrics ---
 m1, m2, m3 = st.columns(3)
-m1.metric("Rent & Invest (Real)", f"Rs. {last_row['Rent_Invest_Real']:,.0f}")
-m2.metric("Buy Only (Real)", f"Rs. {last_row['Buy_Only_Real']:,.0f}")
-m3.metric("Hybrid (Real)", f"Rs. {last_row['Hybrid_Real']:,.0f}")
+m1.metric("Rent & Invest (Real Worth)", f"Rs. {last_row['Rent_Invest_Real']:,.0f}")
+m2.metric("Buy Only (Real Worth)", f"Rs. {last_row['Buy_Only_Real']:,.0f}")
+m3.metric("Hybrid (Real Worth)", f"Rs. {last_row['Hybrid_Real']:,.0f}")
 
 st.divider()
 
@@ -90,7 +107,7 @@ col_chart, col_table = st.columns([2, 1])
 with col_chart:
     st.header("📈 Portfolio Growth Projection")
     fig = go.Figure()
-    fig.add_trace(go.Scatter(x=df['Year'], y=df['Nominal'], name='Nominal (Face Value)', line=dict(color='gray', width=2, dash='dash')))
+    fig.add_trace(go.Scatter(x=df['Year'], y=df['Nominal'], name='Nominal Value', line=dict(color='gray', width=2, dash='dash')))
     fig.add_trace(go.Scatter(x=df['Year'], y=df['Rent_Invest_Real'], name='Rent & Invest', line=dict(color='#2ecc71', width=4)))
     fig.add_trace(go.Scatter(x=df['Year'], y=df['Buy_Only_Real'], name='Buy Only', line=dict(color='#3498db', width=4)))
     fig.add_trace(go.Scatter(x=df['Year'], y=df['Hybrid_Real'], name='Hybrid Strategy', line=dict(color='#f39c12', width=4)))
@@ -101,38 +118,26 @@ with col_table:
     st.header("📋 Data Summary")
     st.dataframe(df[['Year', 'Rent_Invest_Real', 'Buy_Only_Real', 'Hybrid_Real']].style.format("{:,}"), height=400)
     
-    # --- UPDATED PDF LOGIC ---
-    def create_pdf(df_data, initial, yr, i_rate, a_rate, inf_rate, i_tax, p_costs, rent, rent_inf, h_prop):
+    def create_pdf(df_data, initial, yr, gy, ny):
         pdf = FPDF()
         pdf.add_page()
-        # Title
-        pdf.set_font("Helvetica", "B", 20)
-        pdf.cell(0, 15, "Investment Analysis Report", ln=True, align='C')
-        pdf.set_font("Helvetica", "I", 10)
-        pdf.cell(0, 10, f"Prepared for: Thusara Wijesena | Date: {datetime.date.today()}", ln=True, align='C')
-        pdf.ln(10)
-        # Inputs Section
-        pdf.set_font("Helvetica", "B", 14)
-        pdf.cell(0, 10, "1. Input Configuration", ln=True)
+        pdf.set_font("Helvetica", "B", 18)
+        pdf.cell(0, 15, "Investment & Yield Analysis Report", ln=True, align='C')
         pdf.set_font("Helvetica", "", 12)
-        pdf.cell(0, 8, f"- Initial Capital: LKR {initial:,.2f}", ln=True)
-        pdf.cell(0, 8, f"- Analysis Period: {yr} Years", ln=True)
-        pdf.cell(0, 8, f"- Investment Rate: {i_rate*100}% (Tax: {i_tax*100}%)", ln=True)
-        pdf.cell(0, 8, f"- Property Appreciation: {a_rate*100}% (Maint: {p_costs*100}%)", ln=True)
-        pdf.cell(0, 8, f"- Inflation: {inf_rate*100}% | Rent Increase: {rent_inf*100}%", ln=True)
+        pdf.cell(0, 10, f"Analysis for Thusara Wijesena | Date: {datetime.date.today()}", ln=True)
         pdf.ln(5)
-        # Results Section
         pdf.set_font("Helvetica", "B", 14)
-        pdf.cell(0, 10, f"2. Final Net Real Worth (Year {yr})", ln=True)
-        pdf.set_font("Helvetica", "B", 12)
-        last = df_data.iloc[-1]
-        pdf.cell(0, 10, f"- Rent & Invest: LKR {last['Rent_Invest_Real']:,}", ln=True)
-        pdf.cell(0, 10, f"- Buy Only:      LKR {last['Buy_Only_Real']:,}", ln=True)
-        pdf.cell(0, 10, f"- Hybrid Strategy: LKR {last['Hybrid_Real']:,}", ln=True)
-        pdf.ln(10)
-        pdf.set_font("Helvetica", "I", 8)
-        pdf.multi_cell(0, 5, "Note: Real values represent today's purchasing power adjusted for inflation and taxes.")
+        pdf.cell(0, 10, "1. Yield Performance", ln=True)
+        pdf.set_font("Helvetica", "", 12)
+        pdf.cell(0, 8, f"- Gross Rental Yield: {gy:.2f}%", ln=True)
+        pdf.cell(0, 8, f"- Net Rental Yield: {ny:.2f}%", ln=True)
+        pdf.ln(5)
+        pdf.set_font("Helvetica", "B", 14)
+        pdf.cell(0, 10, f"2. Final Real Worth (Year {yr})", ln=True)
+        pdf.set_font("Helvetica", "", 12)
+        pdf.cell(0, 8, f"- Rent & Invest: LKR {df_data.iloc[-1]['Rent_Invest_Real']:,}", ln=True)
+        pdf.cell(0, 8, f"- Buy Only: LKR {df_data.iloc[-1]['Buy_Only_Real']:,}", ln=True)
         return pdf.output()
 
-    pdf_bytes = create_pdf(df, initial_cash, years, invest_rate, appreciation_rate, inflation_rate, invest_tax, property_costs, monthly_rent, rent_inflation, hybrid_prop_value)
-    st.download_button(label="📥 Download Complete Report", data=bytes(pdf_bytes), file_name="Investment_Report_Complete.pdf", mime="application/pdf", use_container_width=True)
+    pdf_bytes = create_pdf(df, initial_cash, years, gross_yield, net_yield)
+    st.download_button(label="📥 Download Updated Report", data=bytes(pdf_bytes), file_name="Invest_Yield_Report.pdf", mime="application/pdf", use_container_width=True)
